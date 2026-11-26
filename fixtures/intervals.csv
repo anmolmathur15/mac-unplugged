@@ -1,0 +1,13 @@
+session_id,elapsed_seconds,start_watts,end_watts
+alpha,30,-10,-20
+alpha,60,-20,0
+alpha,90,10,10
+alpha,0,-50,-50
+alpha,91,-50,-50
+alpha,30,NaN,-10
+alpha,30,-10,Infinity
+beta,90,0,-40
+beta,15,20,20
+invalid_only,0,-10,-20
+invalid_only,91,-10,-20
+invalid_only,45,-10,

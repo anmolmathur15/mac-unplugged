@@ -1,0 +1,20 @@
+[
+  {
+    "session_id": "alpha",
+    "measured_seconds": 180.0,
+    "discharge_wh": 0.2916666666666667,
+    "average_discharge_watts": 5.833333333333334
+  },
+  {
+    "session_id": "beta",
+    "measured_seconds": 105.0,
+    "discharge_wh": 0.5,
+    "average_discharge_watts": 17.142857142857142
+  },
+  {
+    "session_id": "invalid_only",
+    "measured_seconds": 0.0,
+    "discharge_wh": 0.0,
+    "average_discharge_watts": null
+  }
+]

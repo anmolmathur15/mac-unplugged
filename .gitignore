@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+dist/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+*.sqlite*
+__pycache__/
+.venv/
+node_modules/
+
+battery-intervals*.csv
