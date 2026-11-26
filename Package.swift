@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "BatterySession",
+    name: "MacUnplugged",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "BatterySession", targets: ["BatterySession"])],
+    products: [.executable(name: "mac-unplugged", targets: ["MacUnplugged"])],
     targets: [
         .systemLibrary(name: "CSQLite"),
         .target(name: "CBatteryProcess"),
         .target(name: "BatteryCore", dependencies: ["CSQLite", "CBatteryProcess"]),
-        .executableTarget(name: "BatterySession", dependencies: ["BatteryCore"]),
+        .executableTarget(name: "MacUnplugged", dependencies: ["BatteryCore"]),
         .testTarget(name: "BatteryCoreTests", dependencies: ["BatteryCore"])
     ]
 )

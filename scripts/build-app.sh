@@ -14,9 +14,9 @@ if [[ "${SWIFT_BUILD_DISABLE_SANDBOX:-0}" == 1 ]]; then
 fi
 swift build "${build_args[@]}"
 binary_dir="$(swift build "${build_args[@]}" --show-bin-path)"
-bundle="$PWD/dist/Battery Session.app"
+bundle="$PWD/dist/mac-unplugged.app"
 mkdir -p "$bundle/Contents/MacOS"
-cp "$binary_dir/BatterySession" "$bundle/Contents/MacOS/BatterySession"
+cp "$binary_dir/mac-unplugged" "$bundle/Contents/MacOS/mac-unplugged"
 cp scripts/Info.plist "$bundle/Contents/Info.plist"
 /usr/bin/codesign --force --sign - "$bundle"
 /usr/bin/codesign --verify "$bundle"

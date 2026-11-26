@@ -1,8 +1,8 @@
-# Battery Session
+# mac-unplugged
 
-Battery Session is a macOS menu bar app for seeing how much power your Mac is drawing, how long the battery may last, and which processes were active during a fast-draining stretch. It records unplugged sessions locally, so you can go back and inspect a spike after it happens.
+mac-unplugged is a macOS menu bar app for seeing how much power your Mac is drawing, how long the battery may last, and which processes were active during a fast-draining stretch. It records unplugged sessions locally, so you can go back and inspect a spike after it happens.
 
-![Battery Session showing a synthetic battery history](docs/demo.png)
+![mac-unplugged showing a synthetic battery history](docs/demo.png)
 
 ## Run it
 
@@ -10,7 +10,7 @@ Requires macOS 15 or later and Xcode 16 or later. The process-energy collector t
 
 ```sh
 ./scripts/build-app.sh
-open "dist/Battery Session.app"
+open "dist/mac-unplugged.app"
 ```
 
 Open the battery item in the menu bar and choose **Open Battery History**. Recording starts at launch. Unplug to start a session, and plug in to complete it. In the history window, select a session and choose an interval to see estimated process energy alongside its battery power.
@@ -18,10 +18,10 @@ Open the battery item in the menu bar and choose **Open Battery History**. Recor
 To try the same workflow with synthetic data:
 
 ```sh
-open -n "dist/Battery Session.app" --args --demo
+open -n "dist/mac-unplugged.app" --args --demo
 ```
 
-Select the newer session and look for the drop in the battery power trace around the middle. Select an interval from that stretch, then compare the process ranking with an interval before the spike. Demo history is isolated in memory. You can also open `Package.swift` in Xcode and run the `BatterySession` scheme on **My Mac**.
+Select the newer session and look for the drop in the battery power trace around the middle. Select an interval from that stretch, then compare the process ranking with an interval before the spike. Demo history is isolated in memory. You can also open `Package.swift` in Xcode and run the `mac-unplugged` scheme on **My Mac**.
 
 ## How to read the measurements
 
@@ -31,7 +31,7 @@ Select the newer session and look for the drop in the battery power trace around
 - **Measured energy** integrates consecutive readings no more than 90 seconds apart. Missing readings and gaps are excluded. The average uses only the measured interval duration.
 - **Estimated process energy** uses changes in macOS task energy counters for readable processes under your user account. Short-lived tasks can fall between samples, helpers appear separately, and display and other system consumption contribute to the battery reading. Use the ranking to investigate correlations.
 
-History is stored in `~/Library/Application Support/Battery Session/history.sqlite`. Recording runs while the app is open and the Mac is awake. **Export intervals…** writes timestamps as elapsed seconds and includes session IDs and watt readings for the selected session. The export excludes process names.
+History is stored in `~/Library/Application Support/mac-unplugged/history.sqlite`. Existing Battery Session installations continue using their original history if a new database does not exist. Quit Battery Session before starting mac-unplugged. Recording runs while the app is open and the Mac is awake. **Export intervals…** writes timestamps as elapsed seconds and includes session IDs and watt readings for the selected session. The export excludes process names.
 
 ## Optional reports
 
@@ -42,7 +42,7 @@ History is stored in `~/Library/Application Support/Battery Session/history.sqli
 
 ```sh
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
-"dist/Battery Session.app/Contents/MacOS/BatterySession" --probe
+"dist/mac-unplugged.app/Contents/MacOS/mac-unplugged" --probe
 ```
 
 On a Mac laptop, leave the app open during a normal unplugged session, then repeat with a sustained CPU-heavy workload. Check that the charge and power state match macOS, the charts show both sessions, and a readable CPU-heavy process rises in the relevant interval. Verify that sleep or plugging in completes the session and relaunch preserves the history.

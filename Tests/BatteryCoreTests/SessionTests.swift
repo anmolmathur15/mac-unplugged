@@ -3,6 +3,26 @@ import XCTest
 @testable import BatteryCore
 
 final class SessionTests: XCTestCase {
+    func testRenamedDatabaseKeepsExistingHistoryAndOverrides() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let current = support.appendingPathComponent("mac-unplugged/history.sqlite")
+        let legacy = support.appendingPathComponent("Battery Session/history.sqlite")
+        XCTAssertEqual(SessionStore.historyURL(in: support, environment: [:]), current)
+
+        try FileManager.default.createDirectory(at: legacy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: legacy)
+        XCTAssertEqual(SessionStore.historyURL(in: support, environment: [:]), legacy)
+
+        try FileManager.default.createDirectory(at: current.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: current)
+        XCTAssertEqual(SessionStore.historyURL(in: support, environment: [:]), current)
+        XCTAssertEqual(SessionStore.historyURL(in: support, environment: [
+            "MAC_UNPLUGGED_DB": legacy.path, "BATTERY_SESSION_DB": current.path
+        ]), legacy)
+        XCTAssertEqual(SessionStore.historyURL(in: support, environment: ["BATTERY_SESSION_DB": legacy.path]), legacy)
+    }
+
     func testProcessCountersDoNotCrossPIDReuseOrReset() {
         var sampler = ProcessDeltas()
         func counter(_ start: UInt64, _ total: UInt64) -> ProcessCounter {

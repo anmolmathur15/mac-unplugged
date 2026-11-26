@@ -18,12 +18,21 @@ public final class SessionStore {
     private var lastDate: Date?
 
     public static func defaultURL() throws -> URL {
-        if let configured = ProcessInfo.processInfo.environment["BATTERY_SESSION_DB"], !configured.isEmpty {
-            return URL(fileURLWithPath: configured)
-        }
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
-        return support.appendingPathComponent("Battery Session/history.sqlite")
+        return historyURL(in: support, environment: ProcessInfo.processInfo.environment)
+    }
+
+    static func historyURL(in support: URL, environment: [String: String]) -> URL {
+        for key in ["MAC_UNPLUGGED_DB", "BATTERY_SESSION_DB"] {
+            if let configured = environment[key], !configured.isEmpty {
+                return URL(fileURLWithPath: configured)
+            }
+        }
+        let current = support.appendingPathComponent("mac-unplugged/history.sqlite")
+        let legacy = support.appendingPathComponent("Battery Session/history.sqlite")
+        if FileManager.default.fileExists(atPath: current.path) { return current }
+        return FileManager.default.fileExists(atPath: legacy.path) ? legacy : current
     }
 
     public init(path: String) throws {
@@ -119,9 +128,9 @@ public final class SessionStore {
                       [.number(lastDate.timeIntervalSince1970), .text(activeID)])
     }
 
-    public func sessions() throws -> [BatterySessionRecord] {
+    public func sessions() throws -> [UnpluggedSession] {
         try query("SELECT id, started_at, ended_at FROM sessions ORDER BY started_at DESC LIMIT 100") {
-            BatterySessionRecord(id: text($0, 0), start: Date(timeIntervalSince1970: sqlite3_column_double($0, 1)),
+            UnpluggedSession(id: text($0, 0), start: Date(timeIntervalSince1970: sqlite3_column_double($0, 1)),
                                  end: number($0, 2).map(Date.init(timeIntervalSince1970:)))
         }
     }

@@ -90,7 +90,7 @@ def main() -> None:
 
     spark = (
         SparkSession.builder.master("local[1]")
-        .appName("battery-interval-analytics")
+        .appName("mac-unplugged-analytics")
         .config("spark.ui.enabled", "false")
         .config("spark.sql.ansi.enabled", "false")
         .getOrCreate()

@@ -28,7 +28,7 @@ final class Tracker {
     private var healthAttempt: Date?
     private(set) var demo: Bool
     private(set) var live: BatteryReadingValue?
-    private(set) var sessions: [BatterySessionRecord] = []
+    private(set) var sessions: [UnpluggedSession] = []
     private(set) var samples: [BatterySample] = []
     private(set) var ranked: [ProcessEnergy] = []
     private(set) var health: [HealthReading] = []
@@ -173,7 +173,7 @@ final class Tracker {
     func exportIntervals() throws {
         guard let selected, let store else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "battery-intervals.csv"
+        panel.nameFieldStringValue = "mac-unplugged-intervals.csv"
         if panel.runModal() == .OK, let url = panel.url {
             try store.intervalCSV(for: selected).write(to: url, atomically: true, encoding: .utf8)
         }

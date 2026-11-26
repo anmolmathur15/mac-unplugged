@@ -6,7 +6,7 @@ Requires Node.js 24. Start with:
 node reporting/server.ts
 ```
 
-The service listens only on `127.0.0.1:8787`. It opens the history database read-only from `$HOME/Library/Application Support/Battery Session/history.sqlite`; set `BATTERY_SESSION_DB` to use another database. It requires `PRAGMA user_version = 1`.
+The service listens only on `127.0.0.1:8787`. It opens the history database read-only from `$HOME/Library/Application Support/mac-unplugged/history.sqlite`. It can also read existing Battery Session history at its original path. Set `MAC_UNPLUGGED_DB` to use another database. It requires `PRAGMA user_version = 1`.
 
 Compare two session UUIDs:
 

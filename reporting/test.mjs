@@ -1,14 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { once } from 'node:events';
 
 const NODE = process.env.NODE24_BIN ?? process.execPath;
 const LEFT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const RIGHT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+test('renamed database keeps existing history and overrides', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'mac-unplugged-history-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const { historyPath } = await import('./server.ts');
+  const current = join(home, 'Library', 'Application Support', 'mac-unplugged', 'history.sqlite');
+  const legacy = join(home, 'Library', 'Application Support', 'Battery Session', 'history.sqlite');
+  assert.equal(historyPath(home, {}), current);
+  await mkdir(dirname(legacy), { recursive: true });
+  await writeFile(legacy, '');
+  assert.equal(historyPath(home, {}), legacy);
+  await mkdir(dirname(current), { recursive: true });
+  await writeFile(current, '');
+  assert.equal(historyPath(home, {}), current);
+  assert.equal(historyPath(home, { MAC_UNPLUGGED_DB: legacy, BATTERY_SESSION_DB: current }), legacy);
+  assert.equal(historyPath(home, { BATTERY_SESSION_DB: legacy }), legacy);
+});
 
 test('read-only compare API computes metrics from a fixture database', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'battery-reporting-'));
@@ -44,7 +61,7 @@ test('read-only compare API computes metrics from a fixture database', async (t)
 
   if (process.env.BATTERY_HTTP_TEST === '1') {
     const child = spawn(NODE, [new URL('./server.ts', import.meta.url).pathname], {
-      env: { ...process.env, BATTERY_SESSION_DB: dbPath }, stdio: ['ignore', 'pipe', 'inherit'],
+      env: { ...process.env, MAC_UNPLUGGED_DB: dbPath }, stdio: ['ignore', 'pipe', 'inherit'],
     });
     t.after(() => child.kill());
     await Promise.race([
@@ -73,7 +90,7 @@ test('refuses databases with a different schema version', async (t) => {
   db.exec('PRAGMA user_version=2');
   db.close();
   const child = spawn(NODE, ['--experimental-strip-types', new URL('./server.ts', import.meta.url).pathname], {
-    env: { ...process.env, BATTERY_SESSION_DB: dbPath },
+    env: { ...process.env, MAC_UNPLUGGED_DB: dbPath },
     stdio: 'ignore',
   });
   t.after(() => rm(dir, { recursive: true, force: true }));

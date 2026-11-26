@@ -22,13 +22,13 @@ enum Entry {
                 Thread.sleep(forTimeInterval: 0.05)
                 let processes = tracker.update(sampler.read())
                 print("Processes with changing energy: \(processes.count)")
-                print("Probe registered process work: \(processes.contains { $0.name == "BatterySession" })")
+                print("Probe registered process work: \(processes.contains { $0.name == "mac-unplugged" })")
             } else {
                 print("No internal battery detected.")
             }
             return
         }
-        BatterySessionApp.main()
+        MacUnpluggedApp.main()
     }
 }
 
@@ -65,7 +65,7 @@ final class TrackingLifecycle: NSObject, NSApplicationDelegate {
     }
 }
 
-struct BatterySessionApp: App {
+struct MacUnpluggedApp: App {
     @NSApplicationDelegateAdaptor(TrackingLifecycle.self) private var lifecycle
     private var tracker: Tracker { lifecycle.tracker }
 
@@ -78,7 +78,7 @@ struct BatterySessionApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Battery Session", id: "history") {
+        Window("mac-unplugged", id: "history") {
             Dashboard(tracker: tracker)
                 .frame(minWidth: 720, minHeight: 540)
                 .task { await captureDemoIfRequested() }
@@ -93,7 +93,7 @@ struct BatterySessionApp: App {
         else { return }
         do {
             try await Task.sleep(for: .milliseconds(750))
-            guard let view = NSApp.windows.first(where: { $0.title == "Battery Session" })?.contentView,
+            guard let view = NSApp.windows.first(where: { $0.title == "mac-unplugged" })?.contentView,
                   let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
             else { throw CocoaError(.fileWriteUnknown) }
             view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -124,7 +124,7 @@ private struct MenuPanel: View {
                 NSApp.activate()
             }
             .keyboardShortcut("h")
-            Button("Quit Battery Session") { NSApp.terminate(nil) }
+            Button("Quit mac-unplugged") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
         .padding(18)
@@ -166,7 +166,7 @@ private struct Dashboard: View {
     @State private var comparing = false
     @State private var exportIssue: String?
 
-    private var completed: [BatterySessionRecord] { tracker.sessions.filter { $0.end != nil } }
+    private var completed: [UnpluggedSession] { tracker.sessions.filter { $0.end != nil } }
 
     var body: some View {
         NavigationSplitView {

@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,9 +7,17 @@ import { DatabaseSync } from 'node:sqlite';
 
 const HOST = '127.0.0.1';
 const PORT = 8787;
-const DB_PATH = process.env.BATTERY_SESSION_DB || join(
-  homedir(), 'Library', 'Application Support', 'Battery Session', 'history.sqlite',
-);
+export function historyPath(home: string, environment: NodeJS.ProcessEnv): string {
+  const configured = environment.MAC_UNPLUGGED_DB || environment.BATTERY_SESSION_DB;
+  if (configured) return configured;
+
+  const support = join(home, 'Library', 'Application Support');
+  const current = join(support, 'mac-unplugged', 'history.sqlite');
+  const legacy = join(support, 'Battery Session', 'history.sqlite');
+  if (existsSync(current)) return current;
+  return existsSync(legacy) ? legacy : current;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type SessionRow = { id: string; started_at: number; ended_at: number | null };
@@ -108,19 +117,20 @@ function handle(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): vo
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dbPath = historyPath(homedir(), process.env);
   let db: DatabaseSync;
   try {
-    db = new DatabaseSync(DB_PATH, { readOnly: true, timeout: 2000 });
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: 2000 });
     const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     if (version.user_version !== 1) throw new Error(`Unsupported database user_version: ${version.user_version}`);
   } catch (error) {
-    console.error(`Unable to open supported read-only database at ${DB_PATH}:`, error);
+    console.error(`Unable to open supported read-only database at ${dbPath}:`, error);
     process.exit(1);
   }
 
   const server = createServer((req, res) => handle(db, req, res));
   server.on('clientError', (_error, socket) => socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'));
-  server.listen(PORT, HOST, () => console.log(`Battery Session comparison API listening on http://${HOST}:${PORT}`));
+  server.listen(PORT, HOST, () => console.log(`mac-unplugged comparison API listening on http://${HOST}:${PORT}`));
 
   function close(): void {
     server.close(() => { db.close(); process.exit(0); });

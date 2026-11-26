@@ -80,7 +80,7 @@ public struct BatterySample: Identifiable {
     public let watts: Double?
 }
 
-public struct BatterySessionRecord: Identifiable {
+public struct UnpluggedSession: Identifiable {
     public let id: String
     public let start: Date
     public let end: Date?

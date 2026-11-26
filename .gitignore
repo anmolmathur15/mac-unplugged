@@ -10,3 +10,4 @@ __pycache__/
 node_modules/
 
 battery-intervals*.csv
+mac-unplugged-intervals*.csv
