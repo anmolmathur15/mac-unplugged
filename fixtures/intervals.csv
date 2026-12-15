@@ -8,6 +8,9 @@ alpha,30,NaN,-10
 alpha,30,-10,Infinity
 beta,90,0,-40
 beta,15,20,20
+beta,15,20,-20
+beta,-15,-40,-40
 invalid_only,0,-10,-20
 invalid_only,91,-10,-20
 invalid_only,45,-10,
+invalid_only,30,,-10

@@ -14,36 +14,65 @@ public struct BatteryMonitor: BatteryReading, Sendable {
     public func read() -> BatteryReadingValue? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sourceList = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef],
-              let source = sourceList.first(where: {
-                  guard let description = IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any] else { return false }
-                  return description[kIOPSTypeKey as String] as? String == kIOPSInternalBatteryType
-              }),
-              let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
+              let description = sourceList.lazy.compactMap({
+                  IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
+              }).first(where: Self.isInternalBattery)
         else { return nil }
+        return reading(description: description, registry: batteryProperties(), adapterWatts: adapterRating())
+    }
 
+    private func adapterRating() -> Double? {
+        guard let details = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
+        else { return nil }
+        return number(details[kIOPSPowerAdapterWattsKey])
+    }
+
+    private static func isInternalBattery(_ description: [String: Any]) -> Bool {
+        description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType &&
+            description[kIOPSIsPresentKey] as? Bool != false
+    }
+
+    func reading(description: [String: Any], registry: [String: Any],
+                 adapterWatts: @autoclosure () -> Double? = nil) -> BatteryReadingValue? {
+        guard Self.isInternalBattery(description) else { return nil }
         let current = number(description[kIOPSCurrentCapacityKey as String])
         let maximum = number(description[kIOPSMaxCapacityKey as String])
-        guard let current, let maximum, maximum > 0 else { return nil }
+        guard let current, current >= 0, let maximum, maximum > 0 else { return nil }
         let charge = min(100, max(0, current / maximum * 100))
-        let registry = batteryProperties()
-        let charging = registry["IsCharging"] as? Bool ?? description[kIOPSIsChargingKey] as? Bool ?? false
-        let external = registry["ExternalConnected"] as? Bool ??
-            ((description[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue)
-        let amperage = signedAmperage(registry["InstantAmperage"] ?? registry["Amperage"])
-        let voltage = number(registry["Voltage"])
-        let watts = amperage.flatMap { amps in voltage.flatMap { $0 > 0 ? amps * $0 / 1_000_000 : nil } }
-        let minutes = integer(description[charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey])
-            .flatMap { $0 < 65_535 ? $0 : nil }
+        let charging = registry["IsCharging"] as? Bool ?? description[kIOPSIsChargingKey] as? Bool
+        let source: PowerSource
+        if let connected = registry["ExternalConnected"] as? Bool {
+            source = connected ? .external : .battery
+        } else {
+            switch description[kIOPSPowerSourceStateKey] as? String {
+            case kIOPSACPowerValue: source = .external
+            case kIOPSBatteryPowerValue: source = .battery
+            default: source = .unknown
+            }
+        }
+        let amperage = signedAmperage(registry["InstantAmperage"]) ?? signedAmperage(registry["Amperage"])
+        // Reject values plainly in the wrong units before multiplying. The envelopes
+        // are sanity checks, not a calibration of a particular pack or controller.
+        let voltage = number(registry["Voltage"]).flatMap { (3_000...30_000).contains($0) ? $0 / 1_000 : nil }
+        let watts = amperage.flatMap { amps in voltage.map { amps * $0 / 1_000 } }
+        let estimate: Int?
+        switch (source, charging) {
+        case (.external, true): estimate = integer(description[kIOPSTimeToFullChargeKey])
+        case (.battery, false): estimate = integer(description[kIOPSTimeToEmptyKey])
+        default: estimate = nil
+        }
 
         return BatteryReadingValue(
             charge: charge,
-            external: external,
+            source: source,
             charging: charging,
             watts: watts,
-            minutes: minutes,
+            minutes: estimate.flatMap { $0 < 65_535 ? $0 : nil },
             cycles: integer(registry["CycleCount"]),
-            capacityMAh: integer(registry["AppleRawMaxCapacity"]).flatMap { $0 > 0 ? $0 : nil },
-            temperatureC: number(registry["Temperature"]).flatMap { $0 > 0 ? $0 / 100 : nil }
+            capacityMAh: integer(registry["AppleRawMaxCapacity"]).flatMap { (1...30_000).contains($0) ? $0 : nil },
+            temperatureC: number(registry["Temperature"]).flatMap { (1...9_000).contains($0) ? $0 / 100 : nil },
+            currentMA: amperage, voltageV: voltage, designMAh: integer(registry["DesignCapacity"]),
+            adapterWatts: source == .external ? adapterWatts() : nil
         )
     }
 
@@ -87,10 +116,10 @@ public struct BatteryMonitor: BatteryReading, Sendable {
     }
 
     private func number(_ value: Any?) -> Double? {
-        guard let value else { return nil }
-        if let number = value as? NSNumber { return number.doubleValue }
-        if let string = value as? String { return Double(string) }
-        return nil
+        if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+           number.doubleValue.isFinite { return number.doubleValue }
+        guard let string = value as? String, let number = Double(string), number.isFinite else { return nil }
+        return number
     }
 
     private func integer(_ value: Any?) -> Int? {
@@ -99,13 +128,12 @@ public struct BatteryMonitor: BatteryReading, Sendable {
     }
 
     private func signedAmperage(_ value: Any?) -> Double? {
-        guard let current = value as? NSNumber else { return nil }
+        guard let current = value as? NSNumber, number(current) != nil else { return nil }
         let raw = current.int64Value
         // Some AppleSmartBattery firmware exports negative current as UInt32 two's-complement.
-        if raw > Int64(Int32.max), raw <= Int64(UInt32.max) {
-            return Double(Int32(bitPattern: UInt32(raw)))
-        }
-        return Double(raw)
+        let signed = raw > Int64(Int32.max) && raw <= Int64(UInt32.max)
+            ? Double(Int32(bitPattern: UInt32(raw))) : Double(raw)
+        return abs(signed) <= 50_000 ? signed : nil
     }
 }
 

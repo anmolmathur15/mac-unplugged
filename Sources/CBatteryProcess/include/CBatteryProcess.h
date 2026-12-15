@@ -1,5 +1,6 @@
 #ifndef C_BATTERY_PROCESS_H
 #define C_BATTERY_PROCESS_H
+#include "Monitor.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -13,5 +14,7 @@ typedef struct {
 
 /* Samples processes owned by the current effective user. Returns record count. */
 size_t battery_process_sample(BatteryProcessRecord *records, size_t capacity);
+
+double seconds_since_any_input(void);
 
 #endif

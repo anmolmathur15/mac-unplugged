@@ -50,3 +50,9 @@ size_t battery_process_sample(BatteryProcessRecord *records, size_t capacity) {
     free(pids);
     return count;
 }
+
+#include <CoreGraphics/CoreGraphics.h>
+
+double seconds_since_any_input(void) {
+    return CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState, kCGAnyInputEventType);
+}

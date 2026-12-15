@@ -9,7 +9,8 @@ let package = Package(
         .systemLibrary(name: "CSQLite"),
         .target(name: "CBatteryProcess"),
         .target(name: "BatteryCore", dependencies: ["CSQLite", "CBatteryProcess"]),
-        .executableTarget(name: "MacUnplugged", dependencies: ["BatteryCore"]),
-        .testTarget(name: "BatteryCoreTests", dependencies: ["BatteryCore"])
+        .executableTarget(name: "MacUnplugged", dependencies: ["BatteryCore", "CBatteryProcess"]),
+        .testTarget(name: "BatteryCoreTests", dependencies: ["BatteryCore"]),
+        .testTarget(name: "MacUnpluggedTests", dependencies: ["MacUnplugged", "BatteryCore"])
     ]
 )

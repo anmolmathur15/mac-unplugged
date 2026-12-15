@@ -5,9 +5,24 @@ dist/
 *.xcuserstate
 xcuserdata/
 *.sqlite*
+*.reminders.json
 __pycache__/
 .venv/
 node_modules/
 
 battery-intervals*.csv
 mac-unplugged-intervals*.csv
+mac-unplugged-usage*.csv
+
+# Local diagnostics, personal exports and Spark scratch files
+*.trace/
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.trace
+.env
+.env.*
+artifacts/
+spark-warehouse/

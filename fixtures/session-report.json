@@ -7,9 +7,9 @@
   },
   {
     "session_id": "beta",
-    "measured_seconds": 105.0,
-    "discharge_wh": 0.5,
-    "average_discharge_watts": 17.142857142857142
+    "measured_seconds": 120.0,
+    "discharge_wh": 0.5416666666666666,
+    "average_discharge_watts": 16.25
   },
   {
     "session_id": "invalid_only",

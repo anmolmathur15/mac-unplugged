@@ -1,26 +1,49 @@
 import Foundation
 
+public enum PowerSource: Sendable {
+    case battery, external, unknown
+}
+
 public struct BatteryReadingValue: Sendable {
     public let charge: Double
-    public let external: Bool
-    public let charging: Bool
+    public let source: PowerSource
+    public let charging: Bool?
     public let watts: Double?
     public let minutes: Int?
     public let cycles: Int?
     public let capacityMAh: Int?
     public let temperatureC: Double?
+    public let currentMA: Double?
+    public let voltageV: Double?
+    public let designMAh: Int?
+    public let adapterWatts: Double?
 
-    public init(charge: Double, external: Bool, charging: Bool, watts: Double? = nil,
+    public init(charge: Double, source: PowerSource, charging: Bool?, watts: Double? = nil,
                 minutes: Int? = nil, cycles: Int? = nil, capacityMAh: Int? = nil,
-                temperatureC: Double? = nil) {
+                temperatureC: Double? = nil, currentMA: Double? = nil, voltageV: Double? = nil,
+                designMAh: Int? = nil, adapterWatts: Double? = nil) {
         self.charge = charge
-        self.external = external
+        self.source = source
         self.charging = charging
-        self.watts = watts
+        self.watts = watts.flatMap { $0.isFinite ? $0 : nil }
         self.minutes = minutes
         self.cycles = cycles
         self.capacityMAh = capacityMAh
-        self.temperatureC = temperatureC
+        self.temperatureC = temperatureC.flatMap { $0.isFinite ? $0 : nil }
+        self.currentMA = currentMA.flatMap { abs($0) <= 50_000 ? $0 : nil }
+        self.voltageV = voltageV.flatMap { (3...30).contains($0) ? $0 : nil }
+        self.designMAh = designMAh.flatMap { (500...30_000).contains($0) ? $0 : nil }
+        self.adapterWatts = source == .external ? adapterWatts.flatMap { (1...300).contains($0) ? $0 : nil } : nil
+    }
+
+    public init(charge: Double, external: Bool, charging: Bool, watts: Double? = nil,
+                minutes: Int? = nil, cycles: Int? = nil, capacityMAh: Int? = nil,
+                temperatureC: Double? = nil, currentMA: Double? = nil, voltageV: Double? = nil,
+                designMAh: Int? = nil, adapterWatts: Double? = nil) {
+        self.init(charge: charge, source: external ? .external : .battery, charging: charging,
+                  watts: watts, minutes: minutes, cycles: cycles, capacityMAh: capacityMAh,
+                  temperatureC: temperatureC, currentMA: currentMA, voltageV: voltageV,
+                  designMAh: designMAh, adapterWatts: adapterWatts)
     }
 }
 
@@ -73,11 +96,26 @@ public struct ProcessDeltas {
     public mutating func reset() { previous.removeAll() }
 }
 
-public struct BatterySample: Identifiable {
+public struct BatterySample: Identifiable, Sendable {
     public let id: Int64
     public let date: Date
     public let charge: Double
     public let watts: Double?
+    public let charging: Bool?
+
+    public let currentMA: Double?
+    public let screenOn: Bool?
+
+    public init(id: Int64, date: Date, charge: Double, watts: Double?, charging: Bool? = nil,
+                currentMA: Double? = nil, screenOn: Bool? = nil) {
+        self.id = id
+        self.date = date
+        self.charge = charge
+        self.watts = watts.flatMap { $0.isFinite ? $0 : nil }
+        self.charging = charging
+        self.currentMA = currentMA.flatMap { abs($0) <= 50_000 ? $0 : nil }
+        self.screenOn = screenOn
+    }
 }
 
 public struct UnpluggedSession: Identifiable {
@@ -100,8 +138,8 @@ public struct EnergySummary {
     public init() {}
 
     public mutating func include(seconds elapsed: Double, start: Double?, end: Double?) {
-        guard elapsed > 0, elapsed <= 90, let start, let end, start.isFinite, end.isFinite else { return }
+        guard let interval = PowerInterval(seconds: elapsed, start: start, end: end) else { return }
         seconds += elapsed
-        wattHours += (max(0, -start) + max(0, -end)) / 2 * elapsed / 3600
+        wattHours += interval.dischargeWh
     }
 }

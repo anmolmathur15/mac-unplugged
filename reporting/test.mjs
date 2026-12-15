@@ -45,6 +45,12 @@ test('read-only compare API computes metrics from a fixture database', async (t)
   sample.run(RIGHT, 2000, 75, null);
   sample.run(RIGHT, 2060, 70, -8);
   sample.run(RIGHT, 2180, 65, -8); // 120 second gap is excluded
+  // The additive v1 extension is outside the discharge API, even for a valid UUID.
+  db.exec(`CREATE TABLE connected_sessions(id TEXT PRIMARY KEY, started_at REAL NOT NULL, ended_at REAL);
+    CREATE TABLE connected_samples(id INTEGER PRIMARY KEY, session_id TEXT, recorded_at REAL, charge REAL, watts REAL, charging INTEGER);
+    INSERT INTO connected_sessions VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 1300, 1360);
+    INSERT INTO connected_samples VALUES (1, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 1300, 50, 12, 1),
+      (2, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 1360, 51, 0, NULL);`);
   db.close();
 
   t.after(() => rm(dir, { recursive: true, force: true }));

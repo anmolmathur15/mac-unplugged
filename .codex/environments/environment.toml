@@ -1,0 +1,10 @@
+version = 1
+name = "mac-unplugged"
+
+[setup]
+script = ""
+
+[[actions]]
+name = "Run"
+icon = "run"
+command = "./scripts/run-demo.sh"
